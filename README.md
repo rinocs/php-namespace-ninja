@@ -49,7 +49,6 @@ $x instanceof Models\User  →  $x instanceof Services\Auth\User
 'Models\User'  →  'Services\Auth\User'
 ```
 
-For a complete list of handled cases, see the `REFERENCE_GUIDE.md` file in the repository.
 
 ### Manual Command
 
