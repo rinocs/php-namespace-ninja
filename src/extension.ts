@@ -34,11 +34,22 @@ export function activate(context: vscode.ExtensionContext) {
             return;
         }
 
+        // Ignore files in vendor or node_modules
+        if (uri.fsPath.includes(`${path.sep}vendor${path.sep}`) || uri.fsPath.includes(`${path.sep}node_modules${path.sep}`)) {
+            return;
+        }
+
         // Wait a bit to allow the filesystem to stabilize
         setTimeout(async () => {
-            const document = await vscode.workspace.openTextDocument(uri);
-            await refactorNamespace(document);
-        }, 500);
+            try {
+                const document = await vscode.workspace.openTextDocument(uri);
+                if (document.getText().trim().length > 0) {
+                    await refactorNamespace(document);
+                }
+            } catch (error) {
+                console.error('Error opening moved file:', error);
+            }
+        }, 1000);
     });
 
     context.subscriptions.push(manualRefactor, fileWatcher);
@@ -55,6 +66,13 @@ async function refactorNamespace(document: vscode.TextDocument) {
 
     if (!workspaceFolder) {
         vscode.window.showErrorMessage('No workspace folder found');
+        return;
+    }
+
+    // Ignore files in vendor or node_modules
+    const relativePath = path.relative(workspaceFolder.uri.fsPath, filePath);
+    const pathParts = relativePath.split(path.sep);
+    if (pathParts.some(part => part === 'vendor' || part === 'node_modules')) {
         return;
     }
 
@@ -150,7 +168,7 @@ function getCurrentNamespace(content: string): string | null {
 }
 
 function getClassNameFromFile(content: string): string | null {
-    const classRegex = /(?:class|interface|trait)\s+(\w+)/;
+    const classRegex = /(?:class|interface|trait|enum)\s+(\w+)/;
     const match = content.match(classRegex);
     return match ? match[1] : null;
 }
@@ -197,7 +215,7 @@ async function updateReferencesInWorkspace(
     newFullClassName: string,
     prompt: boolean
 ) {
-    const files = await vscode.workspace.findFiles('**/*.php', '**/vendor/**');
+    const files = await vscode.workspace.findFiles('**/*.php', '{**/vendor/**,**/node_modules/**}');
     
     const edit = new vscode.WorkspaceEdit();
     let totalUpdates = 0;

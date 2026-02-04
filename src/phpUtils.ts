@@ -9,12 +9,12 @@ export class PhpParser {
      */
     static extractDefinitions(content: string): PhpDefinition[] {
         const definitions: PhpDefinition[] = [];
-        const regex = /(class|interface|trait)\s+(\w+)/g;
+        const regex = /(class|interface|trait|enum)\s+(\w+)/g;
         let match;
 
         while ((match = regex.exec(content)) !== null) {
             definitions.push({
-                type: match[1] as 'class' | 'interface' | 'trait',
+                type: match[1] as 'class' | 'interface' | 'trait' | 'enum',
                 name: match[2]
             });
         }
@@ -332,7 +332,7 @@ export class RefactoringValidator {
 
 // Interfaces
 interface PhpDefinition {
-    type: 'class' | 'interface' | 'trait';
+    type: 'class' | 'interface' | 'trait'| 'enum';
     name: string;
 }
 

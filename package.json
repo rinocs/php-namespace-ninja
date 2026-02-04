@@ -56,6 +56,11 @@
           "default": true,
           "description": "Automatically update references (use statements) in other files"
         },
+        "phpNamespaceNinja.namespacePrefix": {
+          "type": "string",
+          "default": "",
+          "description": "Optional prefix for all generated namespaces (e.g., 'App')"
+        },
         "phpNamespaceNinja.promptBeforeRefactor": {
           "type": "boolean",
           "default": true,
