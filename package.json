@@ -1,0 +1,82 @@
+{
+  "name": "php-namespace-ninja",
+  "displayName": "PHP Namespace Ninja",
+  "description": "Automatically refactor PHP namespaces when moving files and folders",
+  "version": "0.0.1",
+  "publisher": "rinocs",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rinocs/php-namespace-ninja.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rinocs/php-namespace-ninja/issues"
+  },
+  "homepage": "https://github.com/rinocs/php-namespace-ninja#readme",
+  "keywords": [
+    "php",
+    "namespace",
+    "refactor",
+    "psr-4",
+    "autoload"
+  ],
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:php"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "php-namespace-ninja.manualRefactor",
+        "title": "PHP: Refactor Ninja"
+      }
+    ],
+    "configuration": {
+      "title": "PHP Namespace Ninja",
+      "properties": {
+        "phpNamespaceNinja.autoRefactorOnMove": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable automatic refactoring when moving files/folders"
+        },
+        "phpNamespaceNinja.srcRoot": {
+          "type": "string",
+          "default": "src",
+          "description": "Source root directory for namespaces (e.g., 'src', 'app')"
+        },
+        "phpNamespaceNinja.updateReferences": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically update references (use statements) in other files"
+        },
+        "phpNamespaceNinja.promptBeforeRefactor": {
+          "type": "boolean",
+          "default": true,
+          "description": "Prompt for confirmation before refactoring namespaces and references"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/node": "^18.x",
+    "@types/vscode": "^1.80.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.40.0",
+    "typescript": "^5.1.0"
+  }
+}
