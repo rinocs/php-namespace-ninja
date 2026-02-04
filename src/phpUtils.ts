@@ -206,11 +206,8 @@ export class ReferenceManager {
         // 2. FQCN with leading backslash (\Models\User)
         updated = this.updateFqcnReferences(updated, oldClassName, newClassName);
 
-        // 3. new/instanceof (without leading backslash)
-        updated = this.updateKeywordReferences(updated, oldClassName, newClassName);
-
-        // 4. In strings
-        updated = this.updateStringReferences(updated, oldClassName, newClassName);
+        // 3. General code references (new, instanceof, extends, implements, strings, type hints, etc.)
+        updated = this.updateCodeReferences(updated, oldClassName, newClassName);
 
         return updated;
     }
@@ -241,9 +238,9 @@ export class ReferenceManager {
         oldClassName: string,
         newClassName: string
     ): string {
-        // Pattern: \Models\User:: or \Models\User) or \Models\User,
+        // Pattern: \Models\User followed by non-identifier or EOF
         const regex = new RegExp(
-            `\\\\${this.escapeRegex(oldClassName)}([^a-zA-Z0-9_\\\\])`,
+            `\\\\${this.escapeRegex(oldClassName)}($|[^a-zA-Z0-9_\\\\])`,
             'g'
         );
 
@@ -251,42 +248,24 @@ export class ReferenceManager {
     }
 
     /**
-     * Updates references after keywords (new, instanceof, extends, implements)
+     * Updates generic references in code (excluding already handled FQCNs with leading backslash)
      */
-    static updateKeywordReferences(
+    static updateCodeReferences(
         content: string,
         oldClassName: string,
         newClassName: string
     ): string {
-        const keywords = ['new', 'instanceof', 'extends', 'implements'];
-        let updated = content;
+        // Lookbehind for NO leading backslash or identifier char.
+        // Lookahead for NO identifier char.
+        // Matches: " Models\User ", "new Models\User", "implements Models\User", "'Models\User'"
+        // Does NOT match: "\Models\User" (handled by FQCN), "MyModels\User"
 
-        for (const keyword of keywords) {
-            const regex = new RegExp(
-                `(${keyword}\\s+)${this.escapeRegex(oldClassName)}([^a-zA-Z0-9_\\\\])`,
-                'g'
-            );
-            updated = updated.replace(regex, `$1${newClassName}$2`);
-        }
-
-        return updated;
-    }
-
-    /**
-     * Updates references in strings
-     */
-    static updateStringReferences(
-        content: string,
-        oldClassName: string,
-        newClassName: string
-    ): string {
-        // Pattern: 'Models\User' or "Models\User"
         const regex = new RegExp(
-            `(['"])${this.escapeRegex(oldClassName)}(['"])`,
+            `(?<![a-zA-Z0-9_\\\\])${this.escapeRegex(oldClassName)}(?![a-zA-Z0-9_\\\\])`,
             'g'
         );
 
-        return content.replace(regex, `$1${newClassName}$2`);
+        return content.replace(regex, newClassName);
     }
 
     private static escapeRegex(str: string): string {
