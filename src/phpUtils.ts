@@ -83,17 +83,18 @@ export class NamespaceManager {
     static pathToNamespace(
         filePath: string,
         rootPath: string,
-        srcRoot: string
+        srcRoot: string,
+        prefix: string = ''
     ): string {
         const relativePath = filePath.replace(rootPath, '').replace(/^[\/\\]/, '');
         const parts = relativePath.split(/[\/\\]/);
-        
-        const srcIndex = parts.findIndex(p => 
+
+        const srcIndex = parts.findIndex(p =>
             p.toLowerCase() === srcRoot.toLowerCase()
         );
-        
+
         if (srcIndex === -1) {
-            return '';
+            return prefix;
         }
 
         const namespaceParts = parts
@@ -101,7 +102,12 @@ export class NamespaceManager {
             .filter(p => p.length > 0)
             .map(p => this.capitalize(p));
 
-        return namespaceParts.join('\\');
+        const namespace = namespaceParts.join('\\');
+
+        if (prefix && namespace) {
+            return `${prefix}\\${namespace}`;
+        }
+        return prefix || namespace;
     }
 
     /**
