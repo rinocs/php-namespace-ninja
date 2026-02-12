@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import * as fs from 'fs';
+import { NamespaceManager, ReferenceManager } from './phpUtils';
 
 export function activate(context: vscode.ExtensionContext) {
     console.log('PHP Namespace Ninja is now active!');
@@ -11,7 +11,7 @@ export function activate(context: vscode.ExtensionContext) {
         async () => {
             const editor = vscode.window.activeTextEditor;
             if (!editor) {
-                vscode.window.showErrorMessage('No file open');
+                vscode.window.showErrorMessage('No active editor found');
                 return;
             }
 
@@ -58,8 +58,9 @@ export function activate(context: vscode.ExtensionContext) {
 async function refactorNamespace(document: vscode.TextDocument) {
     const config = vscode.workspace.getConfiguration('phpNamespaceNinja');
     const srcRoot = config.get<string>('srcRoot') || 'src';
-    const updateReferences = config.get<boolean>('updateReferences') || true;
+    const updateReferences = config.get<boolean>('updateReferences') !== false;
     const promptBeforeRefactor = config.get<boolean>('promptBeforeRefactor') !== false;
+    const namespacePrefix = config.get<string>('namespacePrefix') || '';
 
     const filePath = document.uri.fsPath;
     const workspaceFolder = vscode.workspace.getWorkspaceFolder(document.uri);
@@ -77,7 +78,7 @@ async function refactorNamespace(document: vscode.TextDocument) {
     }
 
     // Calculate new namespace
-    const newNamespace = calculateNamespace(filePath, workspaceFolder.uri.fsPath, srcRoot);
+    const newNamespace = NamespaceManager.pathToNamespace(filePath, workspaceFolder.uri.fsPath, srcRoot, namespacePrefix);
     const className = getClassNameFromFile(document.getText());
 
     if (!className) {
@@ -104,10 +105,10 @@ async function refactorNamespace(document: vscode.TextDocument) {
         }
     }
 
-    // Update namespace in current file
+    // Update namespace in current file first
     const edit = new vscode.WorkspaceEdit();
     const newContent = updateNamespaceInFile(document.getText(), newNamespace);
-    
+
     edit.replace(
         document.uri,
         new vscode.Range(
@@ -117,7 +118,9 @@ async function refactorNamespace(document: vscode.TextDocument) {
         newContent
     );
 
-    // Update references in other files if requested
+    await vscode.workspace.applyEdit(edit);
+
+    // Update references in other files after namespace is applied
     if (updateReferences) {
         await updateReferencesInWorkspace(
             workspaceFolder.uri.fsPath,
@@ -127,38 +130,9 @@ async function refactorNamespace(document: vscode.TextDocument) {
         );
     }
 
-    await vscode.workspace.applyEdit(edit);
     vscode.window.showInformationMessage(
         `Namespace updated: ${newNamespace || '(root)'}`
     );
-}
-
-function calculateNamespace(
-    filePath: string,
-    workspacePath: string,
-    srcRoot: string
-): string {
-    const relativePath = path.relative(workspacePath, filePath);
-    const parts = relativePath.split(path.sep);
-
-    // Find the index of the src directory
-    const srcIndex = parts.findIndex(p => p.toLowerCase() === srcRoot.toLowerCase());
-    
-    if (srcIndex === -1) {
-        // If src is not found, use relative path from root
-        return parts
-            .slice(0, -1)
-            .filter(p => p !== '.')
-            .map(p => p.charAt(0).toUpperCase() + p.slice(1))
-            .join('\\');
-    }
-
-    // Take everything after src, excluding the file name
-    const namespaceParts = parts
-        .slice(srcIndex + 1, -1)
-        .map(p => p.charAt(0).toUpperCase() + p.slice(1));
-
-    return namespaceParts.join('\\');
 }
 
 function getCurrentNamespace(content: string): string | null {
@@ -227,49 +201,17 @@ async function updateReferencesInWorkspace(
     // First, identify all files that need updates
     for (const file of files) {
         const document = await vscode.workspace.openTextDocument(file);
-        let content = document.getText();
-        let hasChanges = false;
+        const content = document.getText();
 
-        // 1. Update use statements
-        const useRegex = new RegExp(`use\\s+${escapeRegex(oldFullClassName)}\\s*;`, 'g');
-        const afterUse = content.replace(useRegex, `use ${newFullClassName};`);
-        if (afterUse !== content) {
-            content = afterUse;
-            hasChanges = true;
-        }
+        const newContent = ReferenceManager.updateAllReferences(
+            content,
+            oldFullClassName,
+            newFullClassName
+        );
 
-        // 2. Update absolute FQCN (e.g., \Models\User::foo)
-        const fqcnRegex = new RegExp(`\\\\${escapeRegex(oldFullClassName)}([^a-zA-Z0-9_\\\\])`, 'g');
-        const afterFqcn = content.replace(fqcnRegex, `\\${newFullClassName}$1`);
-        if (afterFqcn !== content) {
-            content = afterFqcn;
-            hasChanges = true;
-        }
-
-        // 3. Update FQCN without leading backslash in strings or after new/instanceof
-        const patterns = [
-            new RegExp(`(new\\s+)${escapeRegex(oldFullClassName)}([^a-zA-Z0-9_\\\\])`, 'g'),
-            new RegExp(`(instanceof\\s+)${escapeRegex(oldFullClassName)}([^a-zA-Z0-9_\\\\])`, 'g'),
-            new RegExp(`('|")${escapeRegex(oldFullClassName)}('|")`, 'g'),
-        ];
-
-        for (const pattern of patterns) {
-            const afterPattern = content.replace(pattern, (match, prefix, suffix) => {
-                if (suffix) {
-                    return `${prefix}${newFullClassName}${suffix}`;
-                } else {
-                    return `${prefix}${newFullClassName}${match.charAt(match.length - 1)}`;
-                }
-            });
-            if (afterPattern !== content) {
-                content = afterPattern;
-                hasChanges = true;
-            }
-        }
-
-        if (hasChanges) {
+        if (newContent !== content) {
             filesToUpdate.push(file);
-            fileContents.set(file.fsPath, content);
+            fileContents.set(file.fsPath, newContent);
         }
     }
 
@@ -328,10 +270,6 @@ async function updateReferencesInWorkspace(
             `Updated ${totalUpdates} files with namespace references`
         );
     }
-}
-
-function escapeRegex(str: string): string {
-    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function deactivate() {}
