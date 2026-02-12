@@ -160,7 +160,12 @@ Press F5 in VSCode to open a new Extension Development window
 
 ## Contributing
 
-Contributions are welcome! Feel free to open issues or pull requests.
+Contributions are welcome! If you find a bug or have a feature request, please open an issue. If you'd like to contribute code, please:
+
+1. Fork the repository.
+2. Create a new branch for your feature or bugfix.
+3. Commit your changes with clear, descriptive messages.
+4. Push your branch and open a Pull Request.
 
 ## License
 

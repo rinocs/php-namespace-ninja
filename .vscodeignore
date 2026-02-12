@@ -12,7 +12,7 @@ vsc-extension-quickstart.md
 !src/**/*.d.ts
 .editorconfig
 .eslintignore
-DEVELOPMENT.md
-TEST.md
+CHANGELOG.md
+SECURITY.md
 *.log
 .DS_Store
