@@ -74,6 +74,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
+    "test": "node -e \"const mock = { workspace: { findFiles: () => Promise.resolve([]), openTextDocument: () => Promise.resolve({ getText: () => '' }) }, Uri: { file: (path) => ({ fsPath: path }) } }; require('module').prototype.require = function(path) { if (path === 'vscode') { return mock; } return this.constructor._load(path, this); }; require('./out/testUtils.js');\"",
     "lint": "eslint src --ext ts"
   },
   "devDependencies": {

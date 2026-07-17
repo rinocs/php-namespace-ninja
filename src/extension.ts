@@ -136,20 +136,20 @@ async function refactorNamespace(document: vscode.TextDocument) {
 }
 
 function getCurrentNamespace(content: string): string | null {
-    const namespaceRegex = /namespace\s+([\w\\]+)\s*;/;
+    const namespaceRegex = /^[ \t]*namespace\s+([\w\\]+)\s*;/m;
     const match = content.match(namespaceRegex);
     return match ? match[1] : null;
 }
 
 function getClassNameFromFile(content: string): string | null {
-    const classRegex = /(?:class|interface|trait|enum)\s+(\w+)/;
+    const classRegex = /^[ \t]*(?:abstract\s+|final\s+|readonly\s+)*(?:class|interface|trait|enum)\s+(\w+)/m;
     const match = content.match(classRegex);
     return match ? match[1] : null;
 }
 
 function updateNamespaceInFile(content: string, newNamespace: string): string {
     const lines = content.split('\n');
-    const namespaceRegex = /namespace\s+([\w\\]+)\s*;/;
+    const namespaceRegex = /^[ \t]*namespace\s+([\w\\]+)\s*;/m;
     
     let namespaceLineIndex = -1;
     let phpTagIndex = -1;
@@ -166,8 +166,18 @@ function updateNamespaceInFile(content: string, newNamespace: string): string {
     }
 
     if (namespaceLineIndex !== -1) {
-        // Update existing namespace
-        lines[namespaceLineIndex] = `namespace ${newNamespace};`;
+        if (newNamespace) {
+            // Update existing namespace
+            lines[namespaceLineIndex] = `namespace ${newNamespace};`;
+        } else {
+            // Remove existing namespace declaration if new namespace is empty
+            lines.splice(namespaceLineIndex, 1);
+            // Clean up any extra empty lines left behind if the adjacent lines are also empty
+            if (namespaceLineIndex < lines.length && lines[namespaceLineIndex].trim() === '' &&
+                (namespaceLineIndex === 0 || lines[namespaceLineIndex - 1].trim() === '')) {
+                lines.splice(namespaceLineIndex, 1);
+            }
+        }
     } else if (newNamespace) {
         // Add namespace after PHP tag
         const insertIndex = phpTagIndex !== -1 ? phpTagIndex + 1 : 0;

@@ -5,11 +5,13 @@ import * as vscode from 'vscode';
  */
 export class PhpParser {
     /**
-     * Extracts all classes, interfaces, and traits from a file
+     * Extracts all classes, interfaces, and traits from a file.
+     * Only matches declarations that start at the beginning of a line (with optional whitespace)
+     * to avoid commented-out declarations.
      */
     static extractDefinitions(content: string): PhpDefinition[] {
         const definitions: PhpDefinition[] = [];
-        const regex = /(class|interface|trait|enum)\s+(\w+)/g;
+        const regex = /^[ \t]*(?:abstract\s+|final\s+|readonly\s+)*(class|interface|trait|enum)\s+(\w+)/gm;
         let match;
 
         while ((match = regex.exec(content)) !== null) {
@@ -56,7 +58,7 @@ export class PhpParser {
      * Extracts the current namespace from a file
      */
     static extractNamespace(content: string): string | null {
-        const match = content.match(/namespace\s+([\w\\]+)\s*;/);
+        const match = content.match(/^[ \t]*namespace\s+([\w\\]+)\s*;/m);
         return match ? match[1] : null;
     }
 
@@ -87,11 +89,27 @@ export class NamespaceManager {
         prefix: string = ''
     ): string {
         const relativePath = filePath.replace(rootPath, '').replace(/^[\/\\]/, '');
-        const parts = relativePath.split(/[\/\\]/);
+        const parts = relativePath.split(/[\/\\]/).filter(p => p.length > 0);
 
-        const srcIndex = parts.findIndex(p =>
-            p.toLowerCase() === srcRoot.toLowerCase()
-        );
+        // Split the srcRoot parameter itself by potential directory separators to match fully
+        const srcRootParts = srcRoot.split(/[\/\\]/).filter(p => p.length > 0).map(p => p.toLowerCase());
+
+        let srcIndex = -1;
+        if (srcRootParts.length > 0) {
+            for (let i = 0; i <= parts.length - srcRootParts.length; i++) {
+                let matches = true;
+                for (let j = 0; j < srcRootParts.length; j++) {
+                    if (parts[i + j].toLowerCase() !== srcRootParts[j]) {
+                        matches = false;
+                        break;
+                    }
+                }
+                if (matches) {
+                    srcIndex = i + srcRootParts.length - 1;
+                    break;
+                }
+            }
+        }
 
         if (srcIndex === -1) {
             return prefix;
@@ -167,28 +185,29 @@ export class ReferenceManager {
             return true;
         }
 
-        // 2. FQCN with leading backslash
-        const fqcnPattern = new RegExp(`\\\\${this.escapeRegex(className)}[^a-zA-Z0-9_\\\\]`);
+        // 2. FQCN with leading backslash (e.g. \Models\User)
+        // Ensure not preceded by backslash and followed by a non-identifier character or EOF
+        const fqcnPattern = new RegExp(`\\\\${this.escapeRegex(className)}(?:[^a-zA-Z0-9_\\\\]|$)`);
         if (fqcnPattern.test(content)) {
             return true;
         }
 
         // 3. new/instanceof/extends/implements
         const usagePattern = new RegExp(
-            `(new|instanceof|extends|implements)\\s+${this.escapeRegex(className)}[^a-zA-Z0-9_\\\\]`
+            `\\b(new|instanceof|extends|implements)\\s+${this.escapeRegex(className)}(?:[^a-zA-Z0-9_\\\\]|$)`
         );
         if (usagePattern.test(content)) {
             return true;
         }
 
-        // 4. In strings (e.g., dependency injection)
+        // 4. In strings (e.g., dependency injection, e.g. 'Models\User')
         const stringPattern = new RegExp(`['"]${this.escapeRegex(className)}['"]`);
         if (stringPattern.test(content)) {
             return true;
         }
 
         // 5. Static calls (e.g., User::foo())
-        const staticPattern = new RegExp(`${this.escapeRegex(className)}::`);
+        const staticPattern = new RegExp(`(?<!\\$[a-zA-Z0-9_]*|\\\\|\\w)${this.escapeRegex(className)}::`);
         if (staticPattern.test(content)) {
             return true;
         }
@@ -261,13 +280,16 @@ export class ReferenceManager {
         oldClassName: string,
         newClassName: string
     ): string {
-        // Lookbehind for NO leading backslash or identifier char.
+        // Lookbehind for:
+        // - NO leading backslash
+        // - NO leading word character
+        // - NO dollar sign (which indicates variable name e.g. $User)
         // Lookahead for NO identifier char.
         // Matches: " Models\User ", "new Models\User", "implements Models\User", "'Models\User'"
-        // Does NOT match: "\Models\User" (handled by FQCN), "MyModels\User"
+        // Does NOT match: "\Models\User" (handled by FQCN), "MyModels\User", "$User"
 
         const regex = new RegExp(
-            `(?<![a-zA-Z0-9_\\\\])${this.escapeRegex(oldClassName)}(?![a-zA-Z0-9_\\\\])`,
+            `(?<![a-zA-Z0-9_\\\\\\$])${this.escapeRegex(oldClassName)}(?![a-zA-Z0-9_\\\\])`,
             'g'
         );
 
