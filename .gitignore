@@ -21,17 +21,8 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 
-# Optional: VSCode settings that are personal
-# .vscode/settings.json
-
-# Keep these in the repo for other contributors:
-# .vscode/launch.json
-# .vscode/tasks.json
-
-CHANGELOG.md
-DEVELOPMENT.md
-FRAMEWORK_CONFIGURATIONS.md
-INSTALLATION_GUIDE.md
-PUBLISHING.md
-REFERENCE_GUIDE.md
-TEST.md
+# VSCode settings
+.vscode/settings.json
+# But keep launch and tasks
+!.vscode/launch.json
+!.vscode/tasks.json

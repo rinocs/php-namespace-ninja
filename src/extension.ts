@@ -2,6 +2,10 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { NamespaceManager, ReferenceManager } from './phpUtils';
 
+/**
+ * Activates the extension.
+ * This is called when the first PHP file is opened.
+ */
 export function activate(context: vscode.ExtensionContext) {
     console.log('PHP Namespace Ninja is now active!');
 
@@ -55,6 +59,11 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(manualRefactor, fileWatcher);
 }
 
+/**
+ * Performs the namespace refactoring on a specific document.
+ * This updates the namespace declaration in the file itself and
+ * optionally updates all references in the workspace.
+ */
 async function refactorNamespace(document: vscode.TextDocument) {
     const config = vscode.workspace.getConfiguration('phpNamespaceNinja');
     const srcRoot = config.get<string>('srcRoot') || 'src';
@@ -193,6 +202,9 @@ function updateNamespaceInFile(content: string, newNamespace: string): string {
     return lines.join('\n');
 }
 
+/**
+ * Searches the entire workspace for references to the old class name and updates them.
+ */
 async function updateReferencesInWorkspace(
     workspacePath: string,
     oldFullClassName: string,
